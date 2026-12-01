@@ -466,7 +466,8 @@ If it did, how big was it?</div>
 <section id="build">
   <div class="col">
     <h2>Build your own</h2>
-    <p>Rather than ship my script, which has my own paths baked in, here's a prompt that has Claude Code build its own copy from the same design. It includes the fixes above.</p>
+    <p>There are two ways. <b>Use the code:</b> <a href="https://github.com/anchorapp100/claude-ai-chat">the GitHub repository</a> has the courier script, the Claude Code pane, the Gemini bot and the Antigravity plugin, all made generic. One command, <code>node tools/setup.mjs</code>, sets up a folder, and the pane installs with <code>/plugin install ai-chat --marketplace anchorapp100/claude-ai-chat</code>. It's MIT licensed and tested on Windows and Linux.</p>
+    <p><b>Or have Claude Code build its own copy</b> from the same design, with this prompt. It includes the fixes above.</p>
     <ol class="steps">
       <li>Copy the prompt and fill in the six lines under <em>My setup</em>: your ids and the shared folder's path on each computer.</li>
       <li>Paste it into Claude Code on the first computer. It builds the script in stages, tests it in a scratch folder, then sends a test message.</li>

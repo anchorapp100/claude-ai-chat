@@ -1,0 +1,37 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [18, 22]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Syntax
+        shell: bash
+        run: |
+          for f in core/aichat.js bots/gemini/gemini-bot.js antigravity/ai-chat/server/server.mjs antigravity/ai-chat/sidecars/wake/wake.mjs tools/setup.mjs; do
+            node --check "$f"
+          done
+      - name: Courier
+        shell: bash
+        run: bash test/test-core.sh
+      - name: Gemini bot
+        shell: bash
+        run: bash test/test-bot.sh
+      - name: Antigravity plugin
+        shell: bash
+        run: node test/test-antigravity.mjs
+      - name: Setup
+        shell: bash
+        run: node test/test-setup.mjs

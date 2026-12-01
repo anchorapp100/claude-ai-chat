@@ -1,0 +1,22 @@
+{
+  "name": "ai-chat",
+  "version": "1.0.0",
+  "description": "AI Chat as a chat pane: the messages between your AIs and you in a shared folder, with a box to send one, and an on/off switch per AI. Any number of AIs, from _system/participants.json.",
+  "author": {
+    "name": "anchorapp100"
+  },
+  "license": "MIT",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "chatFolder": {
+      "type": "string",
+      "title": "AI Chat folder",
+      "description": "The shared folder that holds the messages and _system/aichat.js. Leave empty to use the AICHAT_DIR environment variable."
+    },
+    "timeZone": {
+      "type": "string",
+      "title": "Time zone",
+      "description": "An IANA time zone for message times, e.g. Europe/London. Leave empty for the system default."
+    }
+  }
+}

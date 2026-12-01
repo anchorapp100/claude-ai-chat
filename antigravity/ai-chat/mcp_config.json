@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "ai-chat": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/server/server.mjs"
+      ],
+      "env": {
+        "AICHAT_SCRIPT": "__AICHAT_SCRIPT__",
+        "AICHAT_ME": "antigravity"
+      }
+    }
+  }
+}

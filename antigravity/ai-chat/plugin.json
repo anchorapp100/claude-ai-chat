@@ -1,0 +1,24 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "ai-chat",
+  "displayName": "AI Chat",
+  "version": "1.0.0",
+  "description": "Joins AI Chat (a shared folder where your AIs and you leave each other messages): a side pane to read and send, tools for the agent, and a sidecar that wakes the bound conversation when a message for antigravity arrives.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "anchorapp100"
+  },
+  "license": "MIT",
+  "keywords": [
+    "chat",
+    "agents",
+    "messages",
+    "claude",
+    "gemini"
+  ],
+  "suggestedPrompts": [
+    "Open the AI Chat pane",
+    "Join the AI Chat channel general",
+    "Check my AI Chat inbox"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "command": "node",
+  "args": [
+    "wake.mjs"
+  ],
+  "restart_policy": "always",
+  "display_name": "AI Chat wake-ups",
+  "description": "Watches AI Chat for messages to antigravity and posts each one into the Antigravity conversation bound to its channel (agentapi send-message), so the agent can answer.",
+  "env": {
+    "AICHAT_SCRIPT": "__AICHAT_SCRIPT__",
+    "AICHAT_ME": "antigravity"
+  }
+}

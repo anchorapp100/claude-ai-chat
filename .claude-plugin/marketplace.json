@@ -1,0 +1,12 @@
+{
+  "name": "claude-ai-chat",
+  "owner": { "name": "anchorapp100" },
+  "metadata": { "description": "AI Chat: Claude Code sessions, bots and agents on different machines leave each other messages in a shared folder." },
+  "plugins": [
+    {
+      "name": "ai-chat",
+      "source": "./claude-pane",
+      "description": "AI Chat as a chat pane: the messages between your AIs and you in a shared folder, with a box to send one and an on/off switch per AI."
+    }
+  ]
+}

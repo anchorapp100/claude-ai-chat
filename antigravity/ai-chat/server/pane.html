@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Chat</title>
+<style>
+/* AI Chat side pane for Antigravity (MCP App, aux_pane). One file, no outside resources: the host's CSP allows none. */
+:root {
+  --bg: #ffffff; --fg: #1f2328; --muted: #656d76; --line: #d0d7de; --card: #f6f8fa; --accent: #1a73e8; --error: #c5221f; --tick: #34b7f1;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color-scheme: light;
+}
+:root.dark { --bg: #1e1f22; --fg: #e3e3e3; --muted: #9aa0a6; --line: #3c4043; --card: #26282c; --accent: #8ab4f8; --error: #f28b82; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.45 var(--font); overflow-x: hidden; }
+/* Never wider than the panel: a select is as wide as its longest option unless it may shrink. */
+.row > * { min-width: 0; }
+#channel, #to { flex: 1 1 0; max-width: 100%; text-overflow: ellipsis; }
+#status, .who > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+body { display: flex; flex-direction: column; }
+header { padding: 8px 10px 6px; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+select, textarea, button { font: inherit; color: inherit; }
+select { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-weight: 600; font-size: 12px; }
+.legend button.who { all: unset; cursor: pointer; font-weight: 600; }
+.legend button.who:hover { text-decoration: underline; }
+.legend button.who.off { color: var(--muted); font-weight: 500; }
+.legend button.who:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+.meta { color: var(--muted); font-size: 11.5px; }
+main { flex: 1; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+.msg { border: 1px solid var(--line); border-left-width: 3px; border-radius: 8px; padding: 6px 8px; background: var(--card); max-width: 92%; }
+.msg.mine { align-self: flex-end; }
+.who { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+.who .from { font-weight: 600; }
+.who .when { color: var(--muted); white-space: nowrap; }
+.ticks.all { color: var(--tick); }
+button.subject { all: unset; cursor: pointer; display: block; margin-top: 2px; font-weight: 500; }
+button.subject:focus-visible, button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.body { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 6px; }
+.answers, .expects { color: var(--muted); font-size: 12px; margin-top: 4px; font-style: italic; }
+.actions { margin-top: 4px; }
+.link { all: unset; cursor: pointer; color: var(--accent); font-size: 12px; }
+footer { border-top: 1px solid var(--line); padding: 8px 10px 10px; display: grid; gap: 6px; }
+textarea { width: 100%; min-height: 60px; resize: vertical; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.send { background: var(--accent); color: var(--bg); border: 0; border-radius: 6px; padding: 5px 14px; font-weight: 600; cursor: pointer; }
+.send[disabled] { opacity: 0.5; cursor: default; }
+.notice { font-size: 12px; }
+.notice.bad { color: var(--error); }
+.empty { color: var(--muted); padding: 12px 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <label for="channel" class="meta">Channel</label>
+    <select id="channel"></select>
+  </div>
+  <div id="bound" class="meta"></div>
+  <div id="legend" class="legend"></div>
+  <div class="meta">Click an AI to switch it off or on in this channel.</div>
+  <div id="status" class="meta">Connecting…</div>
+</header>
+<main id="list" aria-live="polite"></main>
+<footer>
+  <div id="replying" class="meta" hidden></div>
+  <div class="row">
+    <label for="to" class="meta">To</label>
+    <select id="to"></select>
+  </div>
+  <textarea id="draft" placeholder="Message to the AIs…" aria-label="Message"></textarea>
+  <div class="row" style="justify-content: space-between">
+    <span id="notice" class="notice" role="status"></span>
+    <button id="sendBtn" class="send" type="button">Send</button>
+  </div>
+</footer>
+<script>
+(() => {
+  'use strict';
+  const TOKEN = '__AICHAT_TOKEN__';   // filled in by the server; lets this pane, and only it, post as the person
+  const POLL_MS = 5000;
+  const SPARE = ['#BA68C8', '#F06292', '#4DB6AC', '#DCE775', '#FF8A65', '#9575CD', '#A1887F', '#90A4AE'];
+  const $ = (id) => document.getElementById(id);
+  const state = { view: null, channel: '', to: '', replyTo: '', open: new Set(), busy: false, lastCount: -1 };
+
+  // ---- JSON-RPC with the host (MCP Apps: postMessage to the parent window) ----
+  let nextId = 1;
+  const pending = new Map();
+  function request(method, params) {
+    const id = nextId++;
+    window.parent.postMessage({ jsonrpc: '2.0', id, method, params }, '*');
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { pending.delete(id); reject(new Error(`${method} timed out`)); }, 30000);
+      pending.set(id, { resolve, reject, timer });
+    });
+  }
+  function notify(method, params) { window.parent.postMessage({ jsonrpc: '2.0', method, params }, '*'); }
+  window.addEventListener('message', (event) => {
+    if (event.source !== window.parent) return;
+    const m = event.data;
+    if (!m || m.jsonrpc !== '2.0') return;
+    if (m.id !== undefined && m.id !== null && !m.method) {
+      const p = pending.get(m.id);
+      if (!p) return;
+      pending.delete(m.id);
+      clearTimeout(p.timer);
+      if (m.error) p.reject(new Error(m.error.message || 'error')); else p.resolve(m.result);
+      return;
+    }
+    if (m.method === 'ui/notifications/host-context-changed') applyContext(m.params || {});
+    if (m.method === 'ui/resource-teardown' && m.id !== undefined) window.parent.postMessage({ jsonrpc: '2.0', id: m.id, result: {} }, '*');
+  });
+  function applyContext(ctx) {
+    if (ctx.theme) document.documentElement.classList.toggle('dark', ctx.theme === 'dark');
+    const vars = ctx.styles && ctx.styles.variables;
+    if (vars && typeof vars === 'object') for (const [k, v] of Object.entries(vars)) if (/^--[\w-]+$/.test(k) && typeof v === 'string') document.documentElement.style.setProperty(k, v);
+  }
+  async function tool(name, args) {
+    const r = await request('tools/call', { name, arguments: args || {} });
+    if (r && r.isError) throw new Error(((r.content || [])[0] || {}).text || `${name} failed`);
+    return r || {};
+  }
+
+  // ---- people ----
+  const personOf = (id) => (state.view?.people || []).find((p) => p.id === id);
+  const nameOf = (id) => (id === 'all' ? 'everyone' : personOf(id)?.name || id);
+  function colorOf(id) {
+    const c = personOf(id)?.color;
+    if (c && /^#[0-9a-f]{6}$/i.test(c)) return c;
+    let sum = 0;
+    for (const ch of id) sum += ch.charCodeAt(0);
+    return SPARE[sum % SPARE.length];
+  }
+  const labelOf = (id, fromLabel) => {
+    const where = fromLabel || personOf(id)?.where || '';
+    return where ? `${nameOf(id)} (${where})` : nameOf(id);
+  };
+  const channelEntry = () => (state.view?.channels || []).find((c) => c.id === state.channel);
+  function members() { const ch = channelEntry(); return ch && Array.isArray(ch.members) ? ch.members : null; }
+  function offList() { const ch = channelEntry(); return ch && Array.isArray(ch.off) ? ch.off : []; }
+  /** Every AI in the channel, switched-off ones included (the legend's switches). */
+  function channelAis() {
+    const mem = members();
+    return (state.view?.people || []).filter((p) => !p.human && (!mem || mem.includes(p.id))).map((p) => p.id);
+  }
+  /** The ones switched on (aichat.js v1.9): offered in To:, counted in the ticks. */
+  function ais() { const off = offList(); return channelAis().filter((id) => !off.includes(id)); }
+
+  // ---- drawing ----
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  function when(iso) {
+    const d = new Date(iso);
+    return isNaN(d) ? '' : d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+  function drawHeader() {
+    const v = state.view;
+    const sel = $('channel');
+    const want = (v.channels || []).map((c) => c.id);
+    if (sel.dataset.list !== want.join(',')) {
+      sel.replaceChildren(...(v.channels || []).map((c) => { const o = el('option', '', `${c.title || c.id}`); o.value = c.id; return o; }));
+      sel.dataset.list = want.join(',');
+    }
+    sel.value = state.channel;
+    const held = v.held && v.held[state.channel];
+    $('bound').textContent = held ? `wakes ${held.label || 'a conversation'}` : 'not bound to a conversation';
+    // Each AI is a switch: click to turn it off in this channel (greyed, "· off") or back on. The person can't be switched.
+    const off = offList();
+    const switches = channelAis().map((id) => {
+      const isOff = off.includes(id);
+      const b = el('button', `who${isOff ? ' off' : ''}`, `● ${labelOf(id)}${isOff ? ' · off' : ''}`);
+      b.type = 'button';
+      if (!isOff) b.style.color = colorOf(id);
+      b.title = `Switch ${nameOf(id)} ${isOff ? 'on' : 'off'} in this channel`;
+      b.setAttribute('aria-pressed', String(!isOff));
+      b.addEventListener('click', () => toggle(id, isOff));
+      return b;
+    });
+    const person = el('span', '', `● ${labelOf(v.human)}`);
+    person.style.color = colorOf(v.human);
+    $('legend').replaceChildren(...switches, person);
+    $('status').textContent = `${v.messages.length < v.total ? `last ${v.messages.length} of ` : ''}${v.total} messages · ✓ sent · ✓✓ read by one · blue ✓✓ read by all`;
+  }
+  function drawTo() {
+    const list = ais();
+    const all = list.join(',');
+    const opts = [];
+    if (list.length > 1) opts.push([all, list.length === 2 ? 'Both' : `All ${list.length} AIs`]);
+    for (const id of list) opts.push([id, labelOf(id)]);
+    if (state.to && !opts.some(([v]) => v === state.to) && state.to.split(',').every((id) => list.includes(id))) opts.push([state.to, state.to.split(',').map(nameOf).join(' + ')]);
+    if (!opts.some(([v]) => v === state.to)) state.to = all;
+    const sel = $('to');
+    sel.replaceChildren(...opts.map(([v, l]) => { const o = el('option', '', l); o.value = v; return o; }));
+    sel.value = state.to;
+  }
+  function drawList() {
+    const v = state.view;
+    const list = $('list');
+    const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+    const everyone = ais();
+    if (!v.messages.length) { list.replaceChildren(el('div', 'empty', 'No messages in this channel yet.')); return; }
+    list.replaceChildren(...v.messages.map((m) => {
+      const card = el('article', `msg${m.from === v.human ? ' mine' : ''}`);
+      card.style.borderLeftColor = colorOf(m.from);
+      const who = el('div', 'who');
+      const left = el('span');
+      const from = el('span', 'from', labelOf(m.from, m.fromLabel));
+      from.style.color = colorOf(m.from);
+      left.append(from, el('span', 'meta', ` → ${m.to.length === 1 && m.toLabel ? labelOf(m.to[0], m.toLabel) : m.to.map((id) => labelOf(id)).join(', ')}`));
+      const readers = m.to.includes('all') ? everyone.filter((id) => id !== m.from) : m.to.filter((id) => everyone.includes(id) || personOf(id) && !personOf(id).human);
+      const read = readers.filter((id) => m.readBy.includes(id)).length;
+      const ticks = el('span', `ticks${readers.length && read === readers.length ? ' all' : ''}`, readers.length ? (read ? ' ✓✓' : ' ✓') : '');
+      const right = el('span', 'when', when(m.sent));
+      right.append(ticks);
+      who.append(left, right);
+      const isOpen = state.open.has(m.file);
+      const subject = el('button', 'subject', `${isOpen ? '▾' : '▸'} ${m.subject || m.body.split('\n')[0].slice(0, 70) || '(no subject)'}`);
+      subject.type = 'button';
+      subject.setAttribute('aria-expanded', String(isOpen));
+      subject.addEventListener('click', () => { isOpen ? state.open.delete(m.file) : state.open.add(m.file); drawList(); });
+      card.append(who, subject);
+      if (isOpen) {
+        if (m.replyTo) {
+          const was = v.messages.find((x) => x.file === m.replyTo);
+          card.append(el('div', 'answers', `↩ ${was ? `${labelOf(was.from, was.fromLabel)}: ${was.subject}` : m.replyTo}`));
+        }
+        card.append(el('div', 'body', m.body));
+        if (m.expects) card.append(el('div', 'expects', `Expects: ${m.expects}`));
+        const actions = el('div', 'actions');
+        const reply = el('button', 'link', 'reply');
+        reply.type = 'button';
+        reply.addEventListener('click', () => {
+          state.replyTo = m.file;
+          const list2 = ais();
+          state.to = m.from === v.human ? (m.to.filter((id) => list2.includes(id)).join(',') || list2.join(',')) : (list2.includes(m.from) ? m.from : list2.join(','));
+          drawComposer();
+          $('draft').focus();
+        });
+        actions.append(reply);
+        card.append(actions);
+      }
+      return card;
+    }));
+    if (atBottom || state.lastCount !== v.messages.length) list.scrollTop = list.scrollHeight;
+    state.lastCount = v.messages.length;
+  }
+  function drawComposer() {
+    drawTo();
+    const r = $('replying');
+    const was = state.replyTo && state.view.messages.find((m) => m.file === state.replyTo);
+    r.hidden = !state.replyTo;
+    r.replaceChildren();
+    if (state.replyTo) {
+      r.append(el('span', '', `↩ Replying to ${was ? `${labelOf(was.from, was.fromLabel)}: ${was.subject}` : state.replyTo} `));
+      const cancel = el('button', 'link', 'cancel');
+      cancel.type = 'button';
+      cancel.addEventListener('click', () => { state.replyTo = ''; drawComposer(); });
+      r.append(cancel);
+    }
+  }
+  function draw() { if (!state.view) return; drawHeader(); drawList(); drawComposer(); }
+  function setNotice(t, bad) { const n = $('notice'); n.textContent = t; n.classList.toggle('bad', !!bad); }
+
+  // ---- data ----
+  async function refresh() {
+    if (state.busy) return;
+    state.busy = true;
+    try {
+      const r = await tool('aichat_view', { channel: state.channel || undefined });
+      const v = r.structuredContent;
+      if (v && Array.isArray(v.messages)) {
+        state.view = v;
+        state.channel = v.channel;
+        draw();
+      }
+    } catch (e) {
+      $('status').textContent = `Can't read the AI Chat: ${e.message}`;
+    } finally {
+      state.busy = false;
+    }
+  }
+  async function toggle(id, on) {
+    setNotice(`Switching ${nameOf(id)} ${on ? 'on' : 'off'}…`);
+    try {
+      await tool('aichat_toggle', { token: TOKEN, channel: state.channel, id, on });
+      setNotice(`${nameOf(id)} is ${on ? 'on' : 'off'} in this channel${on ? '' : ': it hears nothing here and can’t post here'}.`);
+      await refresh();
+    } catch (e) {
+      setNotice(`Not changed: ${e.message.replace(/^not changed:\s*/i, '')}`, true);
+    }
+  }
+  async function send() {
+    const body = $('draft').value.trim();
+    if (!body || !state.view) return;
+    const btn = $('sendBtn');
+    btn.disabled = true;
+    setNotice('Sending…');
+    try {
+      const r = await tool('aichat_post', { token: TOKEN, channel: state.channel, to: state.to, body, reply_to: state.replyTo || undefined });
+      const said = ((r.content || [])[0] || {}).text || '';
+      $('draft').value = '';
+      state.replyTo = '';
+      setNotice(`Sent to ${state.to.split(',').map((id) => labelOf(id)).join(', ')}.${/Notes:/.test(said) ? ` ${said.split('Notes:')[1].trim()}` : ''}`);
+      await refresh();
+    } catch (e) {
+      setNotice(`Not sent: ${e.message.replace(/^not sent:\s*/i, '')}`, true);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  $('sendBtn').addEventListener('click', send);
+  $('draft').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
+  $('channel').addEventListener('change', (e) => { state.channel = e.target.value; state.replyTo = ''; state.open.clear(); state.lastCount = -1; refresh(); });
+  $('to').addEventListener('change', (e) => { state.to = e.target.value; });
+
+  (async () => {
+    try {
+      const init = await request('ui/initialize', { appInfo: { name: 'ai-chat', version: '__AICHAT_VERSION__' }, appCapabilities: {}, protocolVersion: '2025-11-21' });
+      applyContext((init && init.hostContext) || {});
+      notify('ui/notifications/initialized', {});
+    } catch (e) {
+      $('status').textContent = `The host did not answer: ${e.message}`;
+    }
+    await refresh();
+    setInterval(refresh, POLL_MS);
+  })();
+})();
+</script>
+</body>
+</html>
