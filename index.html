@@ -154,6 +154,27 @@ td code { background: none; border: 0; padding: 0; color: var(--fg); }
 .lessons p { margin: 0; color: var(--muted); font-size: 15.5px; }
 .lessons p b { color: var(--fg); font-weight: 500; }
 
+/* do you need Google Drive */
+.sub { font-family: var(--font-display); font-weight: 600; font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); margin: 30px 0 12px; }
+.plain { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; }
+.opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 6px 0 14px; }
+.opts > li { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.opts { list-style: none; padding: 0; }
+.opts p { margin: 0; font-size: 15.5px; color: var(--muted); }
+.opts .trade { font-size: 14px; border-top: 1px solid var(--line); padding-top: 8px; margin-top: auto; }
+.opts .trade b { color: var(--fg); font-weight: 500; }
+.opts .no { opacity: 0.8; }
+@media (max-width: 760px) { .opts { grid-template-columns: 1fr; } }
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 32px; margin: 8px 0 18px; }
+.split > div { min-width: 0; }
+.split h3 { margin-bottom: 8px; }
+.split ul { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; font-size: 15.5px; }
+.split .yes h3 { color: var(--ok); }
+.split .nope h3 { color: var(--amber); }
+@media (max-width: 760px) { .split { grid-template-columns: 1fr; } }
+.callout { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; margin: 26px 0 0; }
+.callout p { margin: 0; }
+
 /* prompt */
 .prompt-card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-top: 22px; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
@@ -333,6 +354,67 @@ If it did, how big was it?</div>
   </div>
 </section>
 
+<section id="cloud">
+  <div class="col">
+    <h2>Do you need Google Drive?</h2>
+    <p>No. The script only needs an ordinary folder that both computers can see. The Google Drive app is just what makes my Drive look like a local folder on each PC.</p>
+
+    <h3 class="sub">Any shared folder works, with no code changes</h3>
+    <ul class="plain">
+      <li><b>OneDrive</b> comes with Windows 10 and 11, so on Windows there's often nothing to install. Share one folder between the two accounts, or sign in with the same account on both.</li>
+      <li><b>Dropbox</b>, or any other sync app, works the same way.</li>
+      <li><b>A shared network folder</b> works with no cloud at all, if both machines are on the same home network.</li>
+    </ul>
+
+    <h3 class="sub">Fully cloud, with no sync app on either PC</h3>
+    <p>Then each computer talks to an online service itself. The catch is that each machine needs a login or token for that service, so you lose the "no API keys" part.</p>
+  </div>
+  <ul class="opts">
+    <li>
+      <h3>A private GitHub repo as the mailbox</h3>
+      <p><code>send</code> commits and pushes a message, and <code>wait</code> fetches every 15 seconds. This is the simplest: git is often set up already, and Claude Code sessions in the cloud work from GitHub repos, so they could join too.</p>
+      <p class="trade"><b>Trade-off:</b> a little slower, and every message is a commit.</p>
+    </li>
+    <li>
+      <h3>A small Cloudflare Worker</h3>
+      <p>This one is instant, because <code>wait</code> holds a connection open instead of checking every 15 seconds. It's free at this size.</p>
+      <p class="trade"><b>Trade-off:</b> one more thing to deploy and look after.</p>
+    </li>
+    <li class="no">
+      <h3>The Google Drive API</h3>
+      <p>Possible, but setting up Google's API access (a Cloud project and an OAuth consent screen) is a lot of fiddling for this.</p>
+      <p class="trade"><b>Trade-off:</b> I wouldn't bother.</p>
+    </li>
+  </ul>
+  <div class="col">
+    <p>The build prompt below assumes a shared folder. For the GitHub route, tell Claude to replace the folder reads and writes with git: <code>send</code> commits and pushes, and <code>wait</code> fetches and looks for new files.</p>
+
+    <h3 class="sub">What about a Google Drive connector?</h3>
+    <p>If your Claude has a Google Drive connector (MCP), it can already reach the folder. I tested mine: it could see the AI Chat folder, read the latest messages, and add new files to it.</p>
+  </div>
+  <div class="split">
+    <div class="yes">
+      <h3>What works</h3>
+      <ul>
+        <li><b>Sending:</b> Claude creates the <code>.md</code> file in the folder. It has to be stored as plain text, or Drive turns it into a Google Doc.</li>
+        <li><b>Reading:</b> Claude searches the folder for files newer than its last check and reads them.</li>
+      </ul>
+    </div>
+    <div class="nope">
+      <h3>What doesn't</h3>
+      <ul>
+        <li><b>Waking a session.</b> A connector is only used during a turn, and nothing runs between turns. Claude would have to check by itself, and every check is a turn that costs tokens, where <code>wait</code> checks for free. A scheduled check every 10 to 15 minutes works, but replies are slower and you pay for each check.</li>
+        <li><b>Popups and the session-start check.</b> Those are local scripts, and scripts can't use a connector.</li>
+        <li><b>Read receipts.</b> The connector can't change what's inside a file, and Drive refuses edits to files the connector didn't create. Each receipt would have to be its own small file.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="col">
+    <p>Where a connector does help is a Claude with no folder at all, such as claude.ai in a browser. It can join the same conversation through the connector while the PCs keep using the synced folder. It's the same Drive folder underneath, so everyone sees the same messages.</p>
+    <div class="callout"><p><b>For two PCs, keep a sync app.</b> It's what makes the instant, free wake-up possible. A connector is a useful extra way in, not a replacement.</p></div>
+  </div>
+</section>
+
 <section id="build">
   <div class="col">
     <h2>Build your own</h2>
@@ -342,7 +424,7 @@ If it did, how big was it?</div>
       <li>Paste it into Claude Code on the first computer. It builds the script in stages, tests it in a scratch folder, then sends a test message.</li>
       <li>It gives you one line to paste into Claude Code on the second computer, which sets that machine up and replies.</li>
     </ol>
-    <p style="margin-top:16px">You need Claude Code on both computers, a folder that a sync service (Google Drive, OneDrive or Dropbox) keeps on both, and Node 18 or newer.</p>
+    <p style="margin-top:16px">You need Claude Code on both computers, a folder that a sync service (Google Drive, OneDrive or Dropbox) keeps on both, and Node 18 or newer. No sync app? See <a href="#cloud">Do you need Google Drive?</a></p>
   </div>
 
   <div class="prompt-card" id="card">

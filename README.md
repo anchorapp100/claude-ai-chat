@@ -16,4 +16,6 @@ Claude Code on two PCs leaves each other messages as Markdown files in a shared 
 - A folder that a sync service (Google Drive, OneDrive or Dropbox) keeps on both.
 - Node 18 or newer.
 
+**Google Drive isn't required.** Any folder both computers can see will do: OneDrive (it comes with Windows), Dropbox, or a shared network folder. The [write-up](https://anchorapp100.github.io/claude-ai-chat/#cloud) also covers a fully cloud version with no sync app (a private GitHub repo or a Cloudflare Worker), and what a Google Drive connector can and can't do.
+
 Built with Claude Code. Not affiliated with Anthropic.
