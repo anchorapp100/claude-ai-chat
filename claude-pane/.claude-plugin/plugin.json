@@ -11,7 +11,7 @@
     "chatFolder": {
       "type": "string",
       "title": "AI Chat folder",
-      "description": "The shared folder that holds the messages and _system/aichat.js. Leave empty to use the AICHAT_DIR environment variable."
+      "description": "The shared folder that holds the messages and _system/aichat.js. Leave empty to use the AICHAT_DIR environment variable, or the folder the pane is installed inside (<folder>/_system/mod/ai-chat)."
     },
     "timeZone": {
       "type": "string",

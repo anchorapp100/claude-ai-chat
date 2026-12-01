@@ -17,11 +17,18 @@ function setFolder(dir: string) {
   SYSTEM_DIR = `${d}${SEP}_system`
   SCRIPT = `${SYSTEM_DIR}${SEP}aichat.js`
 }
-/** When no setting names the folder: the AICHAT_DIR environment variable, read through Node. */
+// Asked of Node when no setting names the folder: AICHAT_DIR, else the folder above a `_system` in the plugin folders
+// (CLAUDE_CODE_PLUGIN_DIRS), for a pane installed inside the AI Chat folder as <folder>/_system/mod/ai-chat.
+const FIND_FOLDER = 'const p=require("path"),fs=require("fs");let d=process.env.AICHAT_DIR||"";' +
+  'if(!d){for(const x of (process.env.CLAUDE_CODE_PLUGIN_DIRS||"").split(p.delimiter)){if(!x)continue;' +
+  'const parts=p.resolve(x).split(p.sep);const i=parts.map(s=>s.toLowerCase()).lastIndexOf("_system");' +
+  'if(i>0){const c=parts.slice(0,i).join(p.sep);if(fs.existsSync(p.join(c,"_system","aichat.js"))){d=c;break}}}}' +
+  'process.stdout.write(d)'
+/** When no setting names the folder: AICHAT_DIR, or the folder this pane is installed inside, read through Node. */
 async function findFolder($: EngineInterface) {
   if (CHAT_DIR) return
   try {
-    const r = await $.process.run(['node', '-e', 'process.stdout.write(process.env.AICHAT_DIR || "")'], { timeoutMs: 10000 })
+    const r = await $.process.run(['node', '-e', FIND_FOLDER], { timeoutMs: 10000 })
     if (r.exitCode === 0) setFolder(r.stdout)
   } catch {
     // no Node: the pane says how to set the folder

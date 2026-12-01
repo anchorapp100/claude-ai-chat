@@ -20,7 +20,7 @@ import crypto from 'node:crypto';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.1.0';
+const VERSION = '1.0.0';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // The AI Chat tool, from the plugin's install (tools/setup.mjs writes the path in place of the placeholder).
 const SCRIPT = process.env.AICHAT_SCRIPT && !process.env.AICHAT_SCRIPT.includes('__AICHAT_') ? process.env.AICHAT_SCRIPT : '';

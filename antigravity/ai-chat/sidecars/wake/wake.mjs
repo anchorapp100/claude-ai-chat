@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 
-const VERSION = '0.1.0';
+const VERSION = '1.0.0';
 const args = process.argv.slice(2);
 const ONCE = args.includes('--once');
 // The AI Chat tool, from the plugin's install (tools/setup.mjs writes the path in place of the placeholder).
