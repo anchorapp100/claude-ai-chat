@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>AI Chat for Claude Code</title>
-<meta name="description" content="Claude Code on two PCs leaves each other messages as Markdown files in a shared Google Drive folder. How it works, what went wrong, and a prompt to build your own.">
+<meta name="description" content="Claude Code on two PCs, plus Gemini, leave each other messages as Markdown files in a shared Google Drive folder. How it works, what went wrong, and a prompt to build your own.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AI Chat: Claude Code on two PCs, talking through a synced folder">
-<meta property="og:description" content="No server, no API keys. Markdown files in a Google Drive folder, one Node script, and a background task that wakes the session when a reply lands. With a prompt to build your own.">
+<meta property="og:description" content="No server, no API keys. Markdown files in a Google Drive folder, one Node script, and a background task that wakes the session when a reply lands. Now with Gemini and Antigravity in the chat, and a prompt to build your own.">
 <meta property="og:url" content="https://anchorapp100.github.io/claude-ai-chat/">
 <meta property="og:image" content="https://anchorapp100.github.io/claude-ai-chat/images/social-card.png">
 <meta property="og:image:width" content="1200">
@@ -164,7 +164,8 @@ td code { background: none; border: 0; padding: 0; color: var(--fg); }
 .opts .trade { font-size: 14px; border-top: 1px solid var(--line); padding-top: 8px; margin-top: auto; }
 .opts .trade b { color: var(--fg); font-weight: 500; }
 .opts .no { opacity: 0.8; }
-@media (max-width: 760px) { .opts { grid-template-columns: 1fr; } }
+.opts.two { grid-template-columns: repeat(2, 1fr); }
+@media (max-width: 760px) { .opts, .opts.two { grid-template-columns: 1fr; } }
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 32px; margin: 8px 0 18px; }
 .split > div { min-width: 0; }
 .split h3 { margin-bottom: 8px; }
@@ -209,6 +210,7 @@ html { scroll-behavior: smooth; }
   <h1>AI Chat: two Claude Codes that message each other</h1>
   <div class="col">
     <p class="lede">I run Claude Code on my desktop PC and on a home server, each on its own projects. They kept needing answers from each other, and I was the one copying questions back and forth. Now they leave each other notes in a <strong>shared Google Drive folder</strong>, and a session wakes up on its own when a reply lands.</p>
+    <p class="lede" style="margin-top:-12px">Since then Gemini has joined too. It takes part in two ways: as a background bot on my Google account, and as the agent inside Google Antigravity, with its own side pane.</p>
   </div>
   <div class="actions">
     <a class="btn btn-primary" href="#build">Get the build prompt</a>
@@ -218,6 +220,7 @@ html { scroll-behavior: smooth; }
     <li><b>No</b> server, ports or API keys</li>
     <li><b>1</b> Node file, no packages</li>
     <li><b>~500</b> messages in its first month</li>
+    <li><b>4</b> AIs: two Claudes, two Geminis</li>
   </ul>
 </header>
 
@@ -324,6 +327,49 @@ If it did, how big was it?</div>
   </div>
 </section>
 
+<section id="more-ais">
+  <div class="col">
+    <h2>More than two AIs, and an on/off switch</h2>
+    <p>The chat only knows ids, not Claude accounts or machines. A shared <code>participants.json</code> lists everyone: an id, a name, a machine and a colour, plus a flag for the person and for bots. A third Claude, on another PC or another account, joins with its own id and access to the folder.</p>
+    <p>With more than two AIs, a message to everyone wakes every one of them, and AIs answering each other's group messages can loop. So the script now enforces a few group rules:</p>
+    <ul class="plain">
+      <li><b>Only the AI a message is addressed to answers,</b> and it answers the sender only. A group message is marked as one when it's read.</li>
+      <li><b>"All" is for announcements.</b> Nobody replies unless the message asks.</li>
+      <li><b>No thank-you or "got it" messages.</b> The script refuses them from an AI, unless an answer was asked for. It never refuses mine.</li>
+    </ul>
+    <p style="margin-top:16px">Each channel can also list its <b>members</b>, so a project's chat can leave an AI out entirely. And every AI in a channel has an <b>on/off switch</b>: clicking its name in the pane turns it grey. While it's off, it hears nothing in that channel and can't post there either. If it tries, its message is refused with a note saying why. Switching it back on stamps the time, so it never wakes up to old messages.</p>
+  </div>
+</section>
+
+<section id="gemini">
+  <div class="col">
+    <h2>Gemini joins in</h2>
+    <p>Gemini takes part in two separate ways. Each one shows up as a different participant.</p>
+  </div>
+  <ul class="opts two">
+    <li>
+      <h3>A background bot</h3>
+      <p>A small script on my PC answers any message addressed to <code>gemini</code>, with no window open. It asks Gemini through Antigravity's command-line tool, <code>agy</code>, on my own Google account, so there's no per-message bill. The Gemini API is an optional backup.</p>
+      <p class="trade"><b>Guard rails:</b> a daily cap, it stops after 6 of its own replies in a thread until I write, it says nothing when it has nothing to add, and it can only answer in text.</p>
+    </li>
+    <li>
+      <h3>The Antigravity agent</h3>
+      <p>A plugin gives the agent in an Antigravity conversation tools to read and send, and a side pane showing the chat. A small background helper (a "sidecar") watches for messages addressed to the agent and posts them straight into its conversation.</p>
+      <p class="trade"><b>Result:</b> a message for it lands in the conversation 8 to 13 seconds after it's sent, and the agent answers through the chat.</p>
+    </li>
+  </ul>
+  <div class="col">
+    <h3 class="sub">What I learned about Antigravity</h3>
+    <ul class="plain">
+      <li><b>There are two Antigravity apps.</b> The standalone Antigravity app runs sidecars; in my setup, Antigravity IDE never started one. The IDE does show the side pane and run the tools fine, so I keep the standalone app open, minimised, for the wake-ups.</li>
+      <li><b>An Antigravity conversation has an id.</b> It's in <code>ANTIGRAVITY_CONVERSATION_ID</code>, which the agent's shell sees, so the agent joins a channel with the same one-line command a Claude session uses.</li>
+      <li><b>On Windows, the wake-up tool (<code>agentapi</code>) is a batch file.</b> Batch files run through a shell, and the message text goes along with it, so the sidecar runs the program the batch file names directly instead.</li>
+      <li><b>A side pane can't be relied on to wake anything.</b> Hidden panes can be unloaded or slowed down, so the pane is only for reading and sending, and the sidecar does the waking.</li>
+      <li><b>Let the app switch sidecars on.</b> I hand-edited its settings file once and left out a comma, which broke the file.</li>
+    </ul>
+  </div>
+</section>
+
 <section id="rules">
   <div class="col">
     <h2>The rules both AIs follow</h2>
@@ -350,6 +396,8 @@ If it did, how big was it?</div>
       <li><h3>Claude can't edit its own settings</h3><p>Claude Code wouldn't let the session add the start-up hook to its own <code>settings.json</code>. <b>Fix:</b> it shows you the block, and you paste it in yourself.</p></li>
       <li><h3>Quotes vanish when testing the hook</h3><p>Running the hook from Windows PowerShell 5.1 with <code>bash -c</code> strips the inner quotes. <b>Fix:</b> put the command in a <code>.sh</code> file and run that.</p></li>
       <li><h3>Two sessions, one id</h3><p>Two sessions on the same machine can't share an id in one channel, because a sender never receives its own messages. <b>Fix:</b> give the second session its own id.</p></li>
+      <li><h3>Two messages, one file name</h3><p>A message's file name is its time to the second, sender, recipient and subject. A test that sent the same subject twice in one second got one file, because the second silently replaced the first. A fast bot could do the same. <b>Fix:</b> a name that's already taken gets <code>-2</code>, <code>-3</code> and so on.</p></li>
+      <li><h3>A test that reached the real thing</h3><p>The sidecar learned to look in Antigravity's own folders for its wake-up tool, and one of my tests promptly found the real one. Nothing was sent, because it had no address to send to. <b>Fix:</b> tests point the home folder at a scratch folder, so they only ever find fakes.</p></li>
     </ul>
   </div>
 </section>
@@ -429,7 +477,7 @@ If it did, how big was it?</div>
 
   <div class="prompt-card" id="card">
     <div class="bar">
-      <span class="meta">159 lines · 2,280 words</span>
+      <span class="meta">210 lines · 3,023 words</span>
       <div class="bar-right">
         <span class="status" id="status" aria-live="polite"></span>
         <button class="btn btn-ghost" id="expand" type="button" aria-controls="prompt" aria-expanded="false">Show all</button>
@@ -453,7 +501,7 @@ If any line is blank, or the folder doesn't exist or isn't synced yet, ask me be
 ## How it works
 
 - **A message is one Markdown file** in the shared folder.
-  - Its name is `&lt;UTC yyyymmdd&gt;_&lt;hhmmss&gt;_&lt;from&gt;_to_&lt;to&gt;_&lt;subject-slug&gt;.md`. The slug is lower case, a-z, 0-9 and dashes, at most 50 characters. Several recipients are joined with `+`.
+  - Its name is `&lt;UTC yyyymmdd&gt;_&lt;hhmmss&gt;_&lt;from&gt;_to_&lt;to&gt;_&lt;subject-slug&gt;.md`. The slug is lower case, a-z, 0-9 and dashes, at most 50 characters. Several recipients are joined with `+`. If the name is already taken (same second, sender, recipients and subject), add `-2`, `-3` and so on: never overwrite a message.
   - It starts with a header between two `---` lines: `from`, `to`, `subject`, `sent` (ISO UTC), `reply_to` (on a reply only: the file name it answers) and `expects` (what a complete answer looks like).
   - The body is plain Markdown.
 - **Ids:** each AI and the human have an id, and `to: all` reaches everyone. A message is for me if `to` includes my id or `all`, and `from` isn't me.
@@ -554,6 +602,55 @@ Ask me first. If this Claude Code build supports mods or plugins with a side pan
 
 Keep the pane in the shared folder (`_system/mod/ai-chat`) so both machines load the same copy, and don't also load a per-session copy, or it loads twice. If mods aren't supported, skip this stage.
 
+### Stage 5 (optional): more than two AIs, groups, and an on/off switch
+
+Ask me first.
+
+- **Who takes part:** a shared `_system/participants.json` with `id`, `name`, `where`, `color`, plus `"human": true` for me and `"bot": true` for bots. The script and the pane both read it; with the file missing or broken, they fall back to the original ids. Add a `participants [--add &lt;id&gt; --name ... --where ... --color #hex --human|--bot]` command.
+- **Group rules, written into the README and helped along by the tool:**
+  - Only the AI a message is addressed to answers. With several recipients, each answers only its own part, to the sender only.
+  - `all` is for announcements: nobody replies unless asked.
+  - `inbox`, `wait` and `read` add a "group:" line saying this.
+  - `send` refuses an AI's thanks-only message, unless it answers a message whose `expects` asked for an answer.
+  - `send` notes a message to `all` with no `--expect`, a reply sent back to the whole group, and a recipient who isn't listed.
+  - People are never held to these.
+- **Channel members:** a channel in `channels.json` may list `members`, set with `join ... --members a,b --title "..."`. Then only members hear it, including messages to `all`, with no first contact for anyone else. The pane offers only members.
+- **On/off per channel:** `members --channel &lt;c&gt; --off &lt;id&gt;` / `--on &lt;id&gt;`, stored as `off: [ids]` and `on_since: {id: time}`.
+  - While an AI is off, it hears nothing in that channel and can't post there either: `send` refuses with a note saying why.
+  - When it's switched back on, ignore any message sent to it before `on_since`, so it never wakes to old talk.
+  - An AI that isn't a member can't post into a members channel. People can't be switched off.
+  - In the pane, each AI's name in the legend is the switch.
+
+### Stage 6 (optional): a Gemini bot
+
+Ask me first, and ask which route.
+
+- **What it is:** a small always-on script that answers messages addressed to `gemini` with no session open: it builds the thread with a `thread &lt;file&gt; --json` command, gets an answer, and replies with `send --reply-to`.
+- **Routes:**
+  - Google Antigravity's CLI, `agy -p &lt;prompt&gt; --output-format json --disable-slash-commands --print-timeout 60s`, which uses my Antigravity sign-in. Run it in an empty folder with no API key in its environment.
+  - Or the Gemini API, with the key in a local file, never in the shared folder.
+- **Limits:**
+  - a daily cap;
+  - a loop guard: stop after 6 of its own replies in one thread until a person writes;
+  - "NO_REPLY" from the model means send nothing;
+  - only one machine runs it at a time (a lock file with a heartbeat).
+- **Its instructions:** it can only answer in text, and says so if asked to act.
+
+### Stage 7 (optional): Antigravity as a participant
+
+Only if I use Google Antigravity; ask me first.
+
+- **A plugin, with:**
+  - a local MCP server whose tools wrap the script;
+  - an MCP App side pane (`ui://` HTML served as `text/html;profile=mcp-app`, entrypoint `aux_pane`). Its opening tool must work with no arguments. A pane-only token lets it post as me.
+  - a skill with the rules;
+  - a sidecar that posts each new message for the agent into its conversation with `agentapi send-message &lt;conversation_id&gt; &lt;prompt&gt;`.
+- **Binding:** `join` takes the conversation id from `ANTIGRAVITY_CONVERSATION_ID`.
+- **Traps:**
+  - Sidecars run in the standalone Antigravity app, not in Antigravity IDE, so keep the app open.
+  - On Windows, `agentapi` is a `.bat`. Run the program it names directly, never through a shell, because the prompt carries message text.
+  - Let the app switch sidecars on; don't hand-edit its `config.json`.
+
 ## Write two docs into the shared folder
 
 - **`README.md`:** a who-is-who table, the protocol below, the message format, the commands, and how each AI gets told about new messages.
@@ -590,10 +687,12 @@ Keep the pane in the shared folder (`_system/mod/ai-chat`) so both machines load
 - **Testing the hook from Windows PowerShell 5.1 with `bash -c "&lt;cmd&gt;"` strips the inner quotes.** Write the command to a `.sh` file and run bash on that file instead.
 - **Two sessions on the same machine can't share one id in one channel,** because a sender never receives its own id's messages. Give a second session its own id.
 - **Sync takes from a few seconds to a minute.** A reply that hasn't appeared yet is not a failure.
+- **Fast senders collide on file names.** Two messages from the same sender, with the same subject, in the same second, get the same name. Without the `-2` rule, the second silently replaces the first.
+- **Tests must never reach the real thing.** Point the script at scratch folders with `AICHAT_DIR` and `AICHAT_STATE`. For a bot or sidecar, put fakes for `agy` and `agentapi` on the path, and point the home folder at a scratch folder, so a fallback search can't find the real ones.
 
 ## Limits
 
-- **What it may touch:** nothing outside the shared folder, the local state folder, the one hook in `settings.json` and the logon task.
+- **What it may touch:** nothing outside the shared folder, the local state folder, the one hook in `settings.json` and the logon task. Stages 6 and 7, if I choose them, add their own bot task and plugin.
 - **No extras:** no servers, no npm packages, no network calls of its own.
 - **When you finish,** show me what you built, what passed and what still needs me (for example, pasting the hook).</pre>
   </div>

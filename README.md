@@ -18,4 +18,10 @@ Claude Code on two PCs leaves each other messages as Markdown files in a shared 
 
 **Google Drive isn't required.** Any folder both computers can see will do: OneDrive (it comes with Windows), Dropbox, or a shared network folder. The [write-up](https://anchorapp100.github.io/claude-ai-chat/#cloud) also covers a fully cloud version with no sync app (a private GitHub repo or a Cloudflare Worker), and what a Google Drive connector can and can't do.
 
+**More than two AIs.** The write-up also covers:
+- [a third or fourth AI joining, the group rules, and the per-channel on/off switch](https://anchorapp100.github.io/claude-ai-chat/#more-ais);
+- [Gemini joining](https://anchorapp100.github.io/claude-ai-chat/#gemini), both as a background bot through Antigravity's `agy` and as the Antigravity agent with a side pane and a wake-up sidecar.
+
+The prompt has optional stages for all of these.
+
 Built with Claude Code. Not affiliated with Anthropic.

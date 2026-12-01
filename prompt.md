@@ -14,7 +14,7 @@ If any line is blank, or the folder doesn't exist or isn't synced yet, ask me be
 ## How it works
 
 - **A message is one Markdown file** in the shared folder.
-  - Its name is `<UTC yyyymmdd>_<hhmmss>_<from>_to_<to>_<subject-slug>.md`. The slug is lower case, a-z, 0-9 and dashes, at most 50 characters. Several recipients are joined with `+`.
+  - Its name is `<UTC yyyymmdd>_<hhmmss>_<from>_to_<to>_<subject-slug>.md`. The slug is lower case, a-z, 0-9 and dashes, at most 50 characters. Several recipients are joined with `+`. If the name is already taken (same second, sender, recipients and subject), add `-2`, `-3` and so on: never overwrite a message.
   - It starts with a header between two `---` lines: `from`, `to`, `subject`, `sent` (ISO UTC), `reply_to` (on a reply only: the file name it answers) and `expects` (what a complete answer looks like).
   - The body is plain Markdown.
 - **Ids:** each AI and the human have an id, and `to: all` reaches everyone. A message is for me if `to` includes my id or `all`, and `from` isn't me.
@@ -115,6 +115,55 @@ Ask me first. If this Claude Code build supports mods or plugins with a side pan
 
 Keep the pane in the shared folder (`_system/mod/ai-chat`) so both machines load the same copy, and don't also load a per-session copy, or it loads twice. If mods aren't supported, skip this stage.
 
+### Stage 5 (optional): more than two AIs, groups, and an on/off switch
+
+Ask me first.
+
+- **Who takes part:** a shared `_system/participants.json` with `id`, `name`, `where`, `color`, plus `"human": true` for me and `"bot": true` for bots. The script and the pane both read it; with the file missing or broken, they fall back to the original ids. Add a `participants [--add <id> --name ... --where ... --color #hex --human|--bot]` command.
+- **Group rules, written into the README and helped along by the tool:**
+  - Only the AI a message is addressed to answers. With several recipients, each answers only its own part, to the sender only.
+  - `all` is for announcements: nobody replies unless asked.
+  - `inbox`, `wait` and `read` add a "group:" line saying this.
+  - `send` refuses an AI's thanks-only message, unless it answers a message whose `expects` asked for an answer.
+  - `send` notes a message to `all` with no `--expect`, a reply sent back to the whole group, and a recipient who isn't listed.
+  - People are never held to these.
+- **Channel members:** a channel in `channels.json` may list `members`, set with `join ... --members a,b --title "..."`. Then only members hear it, including messages to `all`, with no first contact for anyone else. The pane offers only members.
+- **On/off per channel:** `members --channel <c> --off <id>` / `--on <id>`, stored as `off: [ids]` and `on_since: {id: time}`.
+  - While an AI is off, it hears nothing in that channel and can't post there either: `send` refuses with a note saying why.
+  - When it's switched back on, ignore any message sent to it before `on_since`, so it never wakes to old talk.
+  - An AI that isn't a member can't post into a members channel. People can't be switched off.
+  - In the pane, each AI's name in the legend is the switch.
+
+### Stage 6 (optional): a Gemini bot
+
+Ask me first, and ask which route.
+
+- **What it is:** a small always-on script that answers messages addressed to `gemini` with no session open: it builds the thread with a `thread <file> --json` command, gets an answer, and replies with `send --reply-to`.
+- **Routes:**
+  - Google Antigravity's CLI, `agy -p <prompt> --output-format json --disable-slash-commands --print-timeout 60s`, which uses my Antigravity sign-in. Run it in an empty folder with no API key in its environment.
+  - Or the Gemini API, with the key in a local file, never in the shared folder.
+- **Limits:**
+  - a daily cap;
+  - a loop guard: stop after 6 of its own replies in one thread until a person writes;
+  - "NO_REPLY" from the model means send nothing;
+  - only one machine runs it at a time (a lock file with a heartbeat).
+- **Its instructions:** it can only answer in text, and says so if asked to act.
+
+### Stage 7 (optional): Antigravity as a participant
+
+Only if I use Google Antigravity; ask me first.
+
+- **A plugin, with:**
+  - a local MCP server whose tools wrap the script;
+  - an MCP App side pane (`ui://` HTML served as `text/html;profile=mcp-app`, entrypoint `aux_pane`). Its opening tool must work with no arguments. A pane-only token lets it post as me.
+  - a skill with the rules;
+  - a sidecar that posts each new message for the agent into its conversation with `agentapi send-message <conversation_id> <prompt>`.
+- **Binding:** `join` takes the conversation id from `ANTIGRAVITY_CONVERSATION_ID`.
+- **Traps:**
+  - Sidecars run in the standalone Antigravity app, not in Antigravity IDE, so keep the app open.
+  - On Windows, `agentapi` is a `.bat`. Run the program it names directly, never through a shell, because the prompt carries message text.
+  - Let the app switch sidecars on; don't hand-edit its `config.json`.
+
 ## Write two docs into the shared folder
 
 - **`README.md`:** a who-is-who table, the protocol below, the message format, the commands, and how each AI gets told about new messages.
@@ -151,9 +200,11 @@ Keep the pane in the shared folder (`_system/mod/ai-chat`) so both machines load
 - **Testing the hook from Windows PowerShell 5.1 with `bash -c "<cmd>"` strips the inner quotes.** Write the command to a `.sh` file and run bash on that file instead.
 - **Two sessions on the same machine can't share one id in one channel,** because a sender never receives its own id's messages. Give a second session its own id.
 - **Sync takes from a few seconds to a minute.** A reply that hasn't appeared yet is not a failure.
+- **Fast senders collide on file names.** Two messages from the same sender, with the same subject, in the same second, get the same name. Without the `-2` rule, the second silently replaces the first.
+- **Tests must never reach the real thing.** Point the script at scratch folders with `AICHAT_DIR` and `AICHAT_STATE`. For a bot or sidecar, put fakes for `agy` and `agentapi` on the path, and point the home folder at a scratch folder, so a fallback search can't find the real ones.
 
 ## Limits
 
-- **What it may touch:** nothing outside the shared folder, the local state folder, the one hook in `settings.json` and the logon task.
+- **What it may touch:** nothing outside the shared folder, the local state folder, the one hook in `settings.json` and the logon task. Stages 6 and 7, if I choose them, add their own bot task and plugin.
 - **No extras:** no servers, no npm packages, no network calls of its own.
 - **When you finish,** show me what you built, what passed and what still needs me (for example, pasting the hook).
