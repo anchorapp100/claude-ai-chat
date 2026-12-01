@@ -23,7 +23,7 @@ check() { if echo "$2" | grep -q -- "$3"; then ok "$1"; else bad "$1"; echo "$2"
 checknot() { if echo "$2" | grep -q -- "$3"; then bad "$1"; echo "$2" | tail -8 | sed 's/^/       | /'; else ok "$1"; fi; }
 as()  { local who=$1; shift; AICHAT_STATE="$T/state-$who" node "$A" "$@"; }
 bot() { AICHAT_STATE="$T/state-gemini" node "$B" --once "$@" 2>&1; }
-newest() { ls "$T/chat" | grep -E "^[0-9]{8}_" | sort | tail -1; }
+newest() { ls -t "$T/chat" | grep -E "^[0-9]{8}_" | head -1; }   # by time: names in the same second may carry -2, -3
 
 cat > "$T/chat/_system/participants.json" <<'EOF'
 { "participants": [
@@ -97,7 +97,7 @@ out=$(bot); check "try 3, then gives up and tells the sender" "$out" "gave up, t
 check "the note says why" "$(cat "$T/chat/$(newest)")" "couldn't answer this after 3 tries"
 
 echo "8. thread limit"
-AQ=$(echo "Another question in the sum thread" | as claude-2 send --from claude-2 --to gemini --subject "Re: Quick sum" --reply-to "$(ls "$T/chat" | grep _gemini_to_claude-2_re-quick-sum | tail -1)" 2>/dev/null | sed -n "s/^sent: .*[\/]//p")
+AQ=$(echo "Another question in the sum thread" | as claude-2 send --from claude-2 --to gemini --subject "Re: Quick sum" --reply-to "$(ls -t "$T/chat" | grep _gemini_to_claude-2_re-quick-sum | head -1)" 2>/dev/null | sed -n "s/^sent: .*[\/]//p")
 out=$(bot --max-per-thread 2); check "stops after 2 replies in a thread with no person" "$out" "not answering (--max-per-thread 2)"
 echo "Sam here: carry on" | as sam send --from sam --to gemini --subject "Re: Quick sum" --reply-to "$AQ" >/dev/null 2>&1
 out=$(bot --max-per-thread 2); check "a word from Sam resets the count" "$out" "answered sam"
